@@ -50,7 +50,7 @@ jobs:
         run: bash smoke/assertion-guard/check.sh
       # The collection diff against the REAL runners, pinned: pytest 9.2.0 from a
       # hash-checked lock, vitest 3.2.4 from its package-lock. A missing runner is a FAIL.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - uses: actions/setup-node@v5
@@ -117,7 +117,7 @@ jobs:
         with:
           base: ${{ env.ctl_base2 }}
           head: ${{ env.ctl_head2 }}
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - name: The action on pair 1 again, with the runner deciding (must fail with exit 1)
