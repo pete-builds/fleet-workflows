@@ -197,13 +197,16 @@ collections run with the head's installed dependencies; a test ID that only exis
 because of a dependency change is out of scope.
 
 **Install dependencies in `collect-setup`, not the project itself.** `collect-setup` runs
-once, in the head checkout. An editable install (`pip install -e .`, or a lock with an
-`-e .` line) points the package at that head checkout, so the merge base's worktree
-imports the head's source too. Then IDs built from code (a `parametrize` over a list in
-the package) show the head's values at both ends, and a base test that imports something
-the head removed fails collection with exit 2. If the tests need the package importable,
-set pytest's `pythonpath` option (`pythonpath = ["src"]` or `pythonpath = ["."]`), which
-resolves inside each worktree.
+once, in the job's checkout (on `pull_request`, GitHub's merge commit), and both worktrees
+collect against what it installed. An editable install (`pip install -e .`, or a lock with
+an `-e .` line) points the package at that checkout. With a `src/` layout, or with a bare
+`pytest` command, the merge base's worktree then imports the checkout's source instead of
+its own: IDs built from code (a `parametrize` over a list in the package) show the head's
+values at both ends, and a base test that imports something the head removed fails
+collection with exit 2. A flat layout run as `python -m pytest` is safe, because `-m` puts
+the worktree first on `sys.path`. If the tests need the package importable, set pytest's
+`pythonpath` option (`pythonpath = ["src"]`), which resolves inside each worktree; the PR
+that adds it is itself flagged `collection-config-changed`.
 
 Offline replay: `gh pr diff 123 > pr.diff && python3 assertion-guard/guard.py --diff-file
 pr.diff`, plus `--base-ids` and `--head-ids` to replay a recorded collection (git mode

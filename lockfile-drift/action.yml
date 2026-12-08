@@ -50,5 +50,7 @@ runs:
 
 outputs:
   exit-code:
-    description: The check's exit code. 0 all locks current, 1 drift found, 2 no verdict.
-    value: ${{ steps.check.outputs.exit-code }}
+    description: >-
+      The check's exit code. 0 all locks current, 1 drift found, 2 no verdict, including a
+      setup step that failed before the check ran (then the check publishes nothing).
+    value: ${{ steps.check.outputs.exit-code == '' && '2' || steps.check.outputs.exit-code }}

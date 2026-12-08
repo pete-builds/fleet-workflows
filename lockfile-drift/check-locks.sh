@@ -27,7 +27,10 @@
 # failures differ so a control can require DRIFT, not just any failure: before 2026-12-08
 # both were exit 1, and the smoke control's "must fail" step passed on a broken install.
 
-set -euo pipefail
+set -Eeuo pipefail
+# Any failure nobody handled is "no verdict", never drift: exit 1 is reserved for the one
+# explicit drift branch below. -E carries the trap into functions and subshells.
+trap 'echo "error: unexpected failure (exit $?) at line $LINENO; no verdict" >&2; exit 2' ERR
 
 drifted=""
 skipped=""
@@ -63,11 +66,22 @@ for lock in $(git ls-files '*.lock' | sort); do
   fi
   checked=$((checked + 1))
 
+  # Strip comments into files first, so each filter's own status is checked: grep exit 1
+  # (no non-comment lines) is a valid empty result, above 1 is a read error. A filter that
+  # failed into an empty stream must not be diffed as if it were a lock.
+  for pair in "$lock:$fresh.committed" "$fresh:$fresh.regen"; do
+    src="${pair%%:*}"; dst="${pair#*:}"
+    grc=0
+    grep -v '^#' "$src" > "$dst" || grc=$?
+    if [ "$grc" -gt 1 ]; then
+      echo "error: could not read $src (grep exit $grc)" >&2
+      exit 2
+    fi
+  done
   # diff: 0 same, 1 different, anything else is trouble, not drift.
-  set +e
-  diff -u <(grep -v '^#' "$lock") <(grep -v '^#' "$fresh")
-  rc=$?
-  set -e
+  rc=0
+  diff -u "$fresh.committed" "$fresh.regen" || rc=$?
+  rm -f "$fresh" "$fresh.committed" "$fresh.regen"
   case "$rc" in
     0) ;;
     1) drifted="$drifted $lock" ;;
