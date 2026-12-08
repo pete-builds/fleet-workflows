@@ -31,6 +31,21 @@ set -Eeuo pipefail
 # Any failure nobody handled is "no verdict", never drift: exit 1 is reserved for the one
 # explicit drift branch below. -E carries the trap into functions and subshells.
 trap 'echo "error: unexpected failure (exit $?) at line $LINENO; no verdict" >&2; exit 2' ERR
+# Catch-all for what ERR cannot see (a `set -u` abort is fatal, not an ERR): exit 1 is
+# kept only when the drift branch set DRIFT_FOUND; any other exit 1 becomes 2.
+DRIFT_FOUND=""
+trap 'rc=$?; if [ "$rc" -eq 1 ] && [ -z "$DRIFT_FOUND" ]; then echo "error: exit 1 without a drift verdict; reporting no verdict" >&2; exit 2; fi' EXIT
+
+# strip_comments SRC DST: grep exit 1 (no non-comment lines) is a valid empty result,
+# above 1 is a read error. Separate arguments, so no path needs a delimiter.
+strip_comments() {
+  local grc=0
+  grep -v '^#' "$1" > "$2" || grc=$?
+  if [ "$grc" -gt 1 ]; then
+    echo "error: could not read $1 (grep exit $grc)" >&2
+    exit 2
+  fi
+}
 
 drifted=""
 skipped=""
@@ -54,7 +69,9 @@ for lock in $(git ls-files '*.lock' | sort); do
     exit 2
   fi
 
-  if ! eval "$regen --quiet"; then
+  # In a subshell: an expansion error in the header (an unset variable under set -u) is
+  # fatal to the shell that hits it, so it must not be this one.
+  if ! ( eval "$regen --quiet" ); then
     echo "error: the compile failed for $lock: $regen" >&2
     exit 2
   fi
@@ -66,18 +83,10 @@ for lock in $(git ls-files '*.lock' | sort); do
   fi
   checked=$((checked + 1))
 
-  # Strip comments into files first, so each filter's own status is checked: grep exit 1
-  # (no non-comment lines) is a valid empty result, above 1 is a read error. A filter that
-  # failed into an empty stream must not be diffed as if it were a lock.
-  for pair in "$lock:$fresh.committed" "$fresh:$fresh.regen"; do
-    src="${pair%%:*}"; dst="${pair#*:}"
-    grc=0
-    grep -v '^#' "$src" > "$dst" || grc=$?
-    if [ "$grc" -gt 1 ]; then
-      echo "error: could not read $src (grep exit $grc)" >&2
-      exit 2
-    fi
-  done
+  # Strip comments into files first, so each filter's own status is checked: a filter
+  # that failed into an empty stream must not be diffed as if it were a lock.
+  strip_comments "$lock" "$fresh.committed"
+  strip_comments "$fresh" "$fresh.regen"
   # diff: 0 same, 1 different, anything else is trouble, not drift.
   rc=0
   diff -u "$fresh.committed" "$fresh.regen" || rc=$?
@@ -100,6 +109,7 @@ if [ "$checked" -eq 0 ]; then
 fi
 
 if [ -n "$drifted" ]; then
+  DRIFT_FOUND=1
   echo "::error::lockfile drift detected:${drifted}"
   echo "::error::Fix: dispatch the lockfile-recompile workflow (gh workflow run" \
        "lockfile-recompile.yml), which recompiles from each lock's own header and opens a PR."

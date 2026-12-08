@@ -205,8 +205,7 @@ its own: IDs built from code (a `parametrize` over a list in the package) show t
 values at both ends, and a base test that imports something the head removed fails
 collection with exit 2. A flat layout run as `python -m pytest` is safe, because `-m` puts
 the worktree first on `sys.path`. If the tests need the package importable, set pytest's
-`pythonpath` option (`pythonpath = ["src"]`), which resolves inside each worktree; the PR
-that adds it is itself flagged `collection-config-changed`.
+`pythonpath` option (`pythonpath = ["src"]`), which resolves inside each worktree.
 
 Offline replay: `gh pr diff 123 > pr.diff && python3 assertion-guard/guard.py --diff-file
 pr.diff`, plus `--base-ids` and `--head-ids` to replay a recorded collection (git mode
