@@ -21,9 +21,11 @@
 #   guessed at: a guessed command produces a diff against the wrong resolution, which
 #   fails healthy repos.
 #
-# Exit: 0 all locks current, 1 drift found or a real error. Never a silent pass: if no
-# lock was checked at all, that is an error, because a drift check that checks nothing is
-# indistinguishable from a passing one.
+# Exit: 0 all locks current, 1 drift found, 2 no verdict (a compile failed, a header had
+# no -o target, an output came back empty, or no lock was checked at all). Never a silent
+# pass: a drift check that checks nothing is indistinguishable from a passing one. The two
+# failures differ so a control can require DRIFT, not just any failure: before 2026-12-08
+# both were exit 1, and the smoke control's "must fail" step passed on a broken install.
 
 set -euo pipefail
 
@@ -38,22 +40,39 @@ for lock in $(git ls-files '*.lock' | sort); do
     continue
   fi
 
-  fresh="$(mktemp)"; rm -f "$fresh"
+  if ! fresh="$(mktemp)"; then
+    echo "error: could not create a temp file for $lock" >&2
+    exit 2
+  fi
+  rm -f "$fresh"
   regen="$(printf '%s' "$cmd" | sed -E "s#-o[[:space:]]+[^[:space:]]+#-o $fresh#")"
   if [ "$regen" = "$cmd" ]; then
     echo "error: could not find the -o target in: $cmd" >&2
-    exit 1
+    exit 2
   fi
 
-  eval "$regen --quiet"
+  if ! eval "$regen --quiet"; then
+    echo "error: the compile failed for $lock: $regen" >&2
+    exit 2
+  fi
   # An empty or missing output must never be compared against: the diff below would
   # "pass" while comparing nothing.
-  test -s "$fresh"
+  if ! test -s "$fresh"; then
+    echo "error: the compile for $lock produced no output" >&2
+    exit 2
+  fi
   checked=$((checked + 1))
 
-  if ! diff -u <(grep -v '^#' "$lock") <(grep -v '^#' "$fresh"); then
-    drifted="$drifted $lock"
-  fi
+  # diff: 0 same, 1 different, anything else is trouble, not drift.
+  set +e
+  diff -u <(grep -v '^#' "$lock") <(grep -v '^#' "$fresh")
+  rc=$?
+  set -e
+  case "$rc" in
+    0) ;;
+    1) drifted="$drifted $lock" ;;
+    *) echo "error: diff failed with exit $rc for $lock" >&2; exit 2 ;;
+  esac
 done
 
 if [ -n "$skipped" ]; then
@@ -63,7 +82,7 @@ fi
 if [ "$checked" -eq 0 ]; then
   echo "::error::no uv lockfile was checked. If this repo has no uv locks, remove this" \
        "workflow; a drift check that checks nothing reads as coverage while providing none."
-  exit 1
+  exit 2
 fi
 
 if [ -n "$drifted" ]; then

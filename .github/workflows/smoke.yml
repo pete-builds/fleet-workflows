@@ -206,10 +206,13 @@ jobs:
         uses: ./lockfile-drift
         with:
           uv-version: '0.12.5'
-      - name: Require the failure
-        if: steps.must_fail.outcome != 'failure'
+      - name: Require the failure to be drift (exit 1), not a broken check (exit 2)
+        if: steps.must_fail.outcome != 'failure' || steps.must_fail.outputs.exit-code != '1'
+        env:
+          OUTCOME: ${{ steps.must_fail.outcome }}
+          EXIT_CODE: ${{ steps.must_fail.outputs.exit-code }}
         run: |
-          echo "::error::drift check passed on a deliberately stale lock: it can never say no"
+          echo "::error::drift check on a deliberately stale lock gave outcome '$OUTCOME' with exit '$EXIT_CODE'; it must fail with exit 1 (drift). Any other failure means the check broke, not that it caught the drift."
           exit 1
       - name: Fix the lock in the working tree (no commit)
         run: bash ./lockfile-recompile/recompile-locks.sh
