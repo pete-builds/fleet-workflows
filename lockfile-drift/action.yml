@@ -29,6 +29,34 @@ runs:
       shell: bash
       run: pip install "uv==${{ inputs.uv-version }}"
 
+    # Runs the check without failing, so its exit code is always published; the next step
+    # fails with that same code (1 drift, 2 no verdict). A control can then require drift
+    # specifically instead of accepting any failure.
     - name: Recompile every lock from its own header and diff
+      id: check
       shell: bash
-      run: bash "${GITHUB_ACTION_PATH}/check-locks.sh"
+      run: |
+        set +e
+        bash "${GITHUB_ACTION_PATH}/check-locks.sh"
+        status=$?
+        # Only 0 and 1 are verdicts. Anything else (killed, 126 or 127 for a script that
+        # could not run) is no verdict, published as the documented 2.
+        case "$status" in
+          0|1) ;;
+          *) echo "::warning::drift check ended with status $status; reporting no verdict (2)"; status=2 ;;
+        esac
+        echo "exit-code=$status" >> "$GITHUB_OUTPUT"
+
+    - name: Fail unless every lock is current
+      if: steps.check.outputs.exit-code != '0'
+      shell: bash
+      env:
+        STATUS: ${{ steps.check.outputs.exit-code }}
+      run: exit "${STATUS:-2}"
+
+outputs:
+  exit-code:
+    description: >-
+      The check's exit code. 0 all locks current, 1 drift found, 2 no verdict, including a
+      setup step that failed before the check ran (then the check publishes nothing).
+    value: ${{ steps.check.outputs.exit-code == '' && '2' || steps.check.outputs.exit-code }}
