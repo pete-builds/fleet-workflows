@@ -113,10 +113,12 @@ with the runner's own error, never a quiet fallback. If only the merge base fail
 message says so: "a dependency change broke collection at the merge base; a human must
 merge this".
 
-**Match `-q` to your config.** The command needs pytest at exactly one `-q`, which prints one
-node ID per line. If the repo's pytest config already has `-q` in `addopts`, leave it out of
-`collect-command`: at `-qq` pytest prints `file: N` counts instead of IDs, and the guard
-exits 2 on every PR (seen on two repos during the 2026-12-08 rollout).
+**Net verbosity must be exactly one `-q`.** pytest prints one node ID per line only at that
+level, and it adds the command's flags to `addopts` (`--quiet` counts as `-q`, and a `-q`
+inside a longer string such as `"--tb=short -q"` counts too). So: no `addopts` verbosity,
+use `-q`; `-q` already in `addopts`, use none; `-v` in `addopts`, use `-qq`. At `-qq` net,
+pytest prints `file: N` counts, and at `-v` net it prints the `<Function>` tree; either way
+the guard finds no IDs and exits 2 on every PR.
 
 The guard also refuses runner output that does not add up, with exit 2:
 
