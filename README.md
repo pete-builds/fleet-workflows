@@ -113,6 +113,11 @@ with the runner's own error, never a quiet fallback. If only the merge base fail
 message says so: "a dependency change broke collection at the merge base; a human must
 merge this".
 
+**Match `-q` to your config.** The command needs pytest at exactly one `-q`, which prints one
+node ID per line. If the repo's pytest config already has `-q` in `addopts`, leave it out of
+`collect-command`: at `-qq` pytest prints `file: N` counts instead of IDs, and the guard
+exits 2 on every PR (seen on two repos during the 2026-12-08 rollout).
+
 The guard also refuses runner output that does not add up, with exit 2:
 
 - no test ID at either end while either commit has test files: the command is not
