@@ -33,8 +33,10 @@ set -Eeuo pipefail
 trap 'echo "error: unexpected failure (exit $?) at line $LINENO; no verdict" >&2; exit 2' ERR
 # Catch-all for what ERR cannot see (a `set -u` abort is fatal, not an ERR): exit 1 is
 # kept only when the drift branch set DRIFT_FOUND; any other exit 1 becomes 2.
+# It also removes the current lock's temp directory on every exit path.
 DRIFT_FOUND=""
-trap 'rc=$?; if [ "$rc" -eq 1 ] && [ -z "$DRIFT_FOUND" ]; then echo "error: exit 1 without a drift verdict; reporting no verdict" >&2; exit 2; fi' EXIT
+work=""
+trap 'rc=$?; [ -n "$work" ] && rm -rf "$work"; if [ "$rc" -eq 1 ] && [ -z "$DRIFT_FOUND" ]; then echo "error: exit 1 without a drift verdict; reporting no verdict" >&2; exit 2; fi; exit "$rc"' EXIT
 
 # strip_comments SRC DST: grep exit 1 (no non-comment lines) is a valid empty result,
 # above 1 is a read error. Separate arguments, so no path needs a delimiter.
@@ -93,7 +95,7 @@ for lock in $(git ls-files '*.lock' | sort); do
   # diff: 0 same, 1 different, anything else is trouble, not drift.
   rc=0
   diff -u "$work/committed" "$work/regen" || rc=$?
-  rm -rf "$work"
+  rm -rf "$work"; work=""
   case "$rc" in
     0) ;;
     1) drifted="$drifted $lock" ;;
