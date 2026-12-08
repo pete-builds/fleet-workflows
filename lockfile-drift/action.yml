@@ -39,6 +39,12 @@ runs:
         set +e
         bash "${GITHUB_ACTION_PATH}/check-locks.sh"
         status=$?
+        # Only 0 and 1 are verdicts. Anything else (killed, 126 or 127 for a script that
+        # could not run) is no verdict, published as the documented 2.
+        case "$status" in
+          0|1) ;;
+          *) echo "::warning::drift check ended with status $status; reporting no verdict (2)"; status=2 ;;
+        esac
         echo "exit-code=$status" >> "$GITHUB_OUTPUT"
 
     - name: Fail unless every lock is current

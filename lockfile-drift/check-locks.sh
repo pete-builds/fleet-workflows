@@ -58,11 +58,14 @@ for lock in $(git ls-files '*.lock' | sort); do
     continue
   fi
 
-  if ! fresh="$(mktemp)"; then
-    echo "error: could not create a temp file for $lock" >&2
+  # A private directory per lock: the compile target must not exist yet (uv reads an
+  # existing -o file as preferences), and the comparison files must not be openable by
+  # anyone else on a shared runner.
+  if ! work="$(mktemp -d)"; then
+    echo "error: could not create a temp directory for $lock" >&2
     exit 2
   fi
-  rm -f "$fresh"
+  fresh="$work/fresh.lock"
   regen="$(printf '%s' "$cmd" | sed -E "s#-o[[:space:]]+[^[:space:]]+#-o $fresh#")"
   if [ "$regen" = "$cmd" ]; then
     echo "error: could not find the -o target in: $cmd" >&2
@@ -85,12 +88,12 @@ for lock in $(git ls-files '*.lock' | sort); do
 
   # Strip comments into files first, so each filter's own status is checked: a filter
   # that failed into an empty stream must not be diffed as if it were a lock.
-  strip_comments "$lock" "$fresh.committed"
-  strip_comments "$fresh" "$fresh.regen"
+  strip_comments "$lock" "$work/committed"
+  strip_comments "$fresh" "$work/regen"
   # diff: 0 same, 1 different, anything else is trouble, not drift.
   rc=0
-  diff -u "$fresh.committed" "$fresh.regen" || rc=$?
-  rm -f "$fresh" "$fresh.committed" "$fresh.regen"
+  diff -u "$work/committed" "$work/regen" || rc=$?
+  rm -rf "$work"
   case "$rc" in
     0) ;;
     1) drifted="$drifted $lock" ;;

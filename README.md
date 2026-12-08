@@ -203,8 +203,9 @@ an `-e .` line) points the package at that checkout. With a `src/` layout, or wi
 `pytest` command, the merge base's worktree then imports the checkout's source instead of
 its own: IDs built from code (a `parametrize` over a list in the package) show the head's
 values at both ends, and a base test that imports something the head removed fails
-collection with exit 2. A flat layout run as `python -m pytest` is safe, because `-m` puts
-the worktree first on `sys.path`. If the tests need the package importable, set pytest's
+collection with exit 2. A flat layout run as `python -m pytest` lowers the risk, because
+`-m` puts the worktree first on `sys.path`, but does not remove it: a module the base
+lacks can still be found through the editable install. If the tests need the package importable, set pytest's
 `pythonpath` option (`pythonpath = ["src"]`), which resolves inside each worktree.
 
 Offline replay: `gh pr diff 123 > pr.diff && python3 assertion-guard/guard.py --diff-file
