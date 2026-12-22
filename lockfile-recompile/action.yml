@@ -164,6 +164,13 @@ runs:
 
         If the drift check still fails here, the cause is a uv version difference between
         this run and the CI run, and the version above is the first thing to compare."
+        # A major version move is a decision, not a sync: say so before anything else.
+        case "$DELTAS" in
+          *"MAJOR: "*)
+            body="**Contains MAJOR version moves (listed after \`MAJOR:\` below). Review these as a dependency upgrade, not a lock refresh.**
+
+        ${body}" ;;
+        esac
         if [ -n "${SKIPPED}" ]; then
           body="${body}
 

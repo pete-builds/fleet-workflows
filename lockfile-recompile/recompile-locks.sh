@@ -111,8 +111,14 @@ bumped = sorted(k for k in old.keys() & new.keys() if old[k] != new[k])
 added = sorted(new.keys() - old.keys())
 removed = sorted(old.keys() - new.keys())
 sample = ", ".join(f"{k} {old[k]}->{new[k]}" for k in bumped[:5])
+# Every MAJOR move, never cut to the sample: sorted alphabetically, the one that matters
+# (sse-starlette 3->4 under fastmcp, 2026-12-22) falls past the first five and a routine
+# lock refresh carries a transport major with nothing in the PR saying so.
+majors = ", ".join(f"{k} {old[k]}->{new[k]}" for k in bumped
+                   if old[k].split(".")[0] != new[k].split(".")[0])
 print(f"{len(bumped)} bumped, {len(added)} added, {len(removed)} removed"
-      + (f" ({sample}{', ...' if len(bumped) > 5 else ''})" if sample else ""))
+      + (f" ({sample}{', ...' if len(bumped) > 5 else ''})" if sample else "")
+      + (f"; MAJOR: {majors}" if majors else ""))
 PY
 )"
   echo "delta ${lock}: ${delta}" >&2
