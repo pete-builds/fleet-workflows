@@ -114,6 +114,9 @@ sample = ", ".join(f"{k} {old[k]}->{new[k]}" for k in bumped[:5])
 # Every MAJOR move, never cut to the sample: sorted alphabetically, the one that matters
 # (sse-starlette 3->4 under fastmcp, 2026-12-22) falls past the first five and a routine
 # lock refresh carries a transport major with nothing in the PR saying so.
+# Trade-offs, on purpose: a 0.x minor (uvicorn 0.55->0.56) is not flagged, or nearly
+# every PR would carry the banner and it would stop being read; a calendar-versioned
+# package (certifi 2025->2026) is flagged once a year, which is cheap.
 majors = ", ".join(f"{k} {old[k]}->{new[k]}" for k in bumped
                    if old[k].split(".")[0] != new[k].split(".")[0])
 print(f"{len(bumped)} bumped, {len(added)} added, {len(removed)} removed"
