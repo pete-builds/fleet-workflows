@@ -104,21 +104,26 @@ def pins(path):
     for line in open(path):
         m = re.match(r'^([A-Za-z0-9._-]+)==([^\s\\;]+)', line)
         if m:
-            out[m.group(1).lower()] = m.group(2)
+            # A --universal lock can pin one package once per marker: keep every version.
+            out.setdefault(m.group(1).lower(), set()).add(m.group(2))
     return out
+def show(versions):
+    return "/".join(sorted(versions))
+def major(versions):
+    return {v.split(".")[0] for v in versions}
 old, new = pins(sys.argv[1]), pins(sys.argv[2])
 bumped = sorted(k for k in old.keys() & new.keys() if old[k] != new[k])
 added = sorted(new.keys() - old.keys())
 removed = sorted(old.keys() - new.keys())
-sample = ", ".join(f"{k} {old[k]}->{new[k]}" for k in bumped[:5])
+sample = ", ".join(f"{k} {show(old[k])}->{show(new[k])}" for k in bumped[:5])
 # Every MAJOR move, never cut to the sample: sorted alphabetically, the one that matters
 # (sse-starlette 3->4 under fastmcp, 2026-12-22) falls past the first five and a routine
 # lock refresh carries a transport major with nothing in the PR saying so.
 # Trade-offs, on purpose: a 0.x minor (uvicorn 0.55->0.56) is not flagged, or nearly
 # every PR would carry the banner and it would stop being read; a calendar-versioned
 # package (certifi 2025->2026) is flagged once a year, which is cheap.
-majors = ", ".join(f"{k} {old[k]}->{new[k]}" for k in bumped
-                   if old[k].split(".")[0] != new[k].split(".")[0])
+majors = ", ".join(f"{k} {show(old[k])}->{show(new[k])}" for k in bumped
+                   if major(old[k]) != major(new[k]))
 print(f"{len(bumped)} bumped, {len(added)} added, {len(removed)} removed"
       + (f" ({sample}{', ...' if len(bumped) > 5 else ''})" if sample else "")
       + (f"; MAJOR: {majors}" if majors else ""))
