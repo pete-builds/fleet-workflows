@@ -5,5 +5,4 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: thursday
+      interval: monthly
